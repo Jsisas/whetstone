@@ -23,7 +23,20 @@ const reply = (...content: unknown[]) => ({ message: { content } });
 test("a ME step's first reply is replaced by its first question, on screen too", async () => {
 	const { s } = await approved("ME");
 	expect(await s.fire("assistant_message", reply({ type: "text", text: "Replace X with Y" }))).toEqual({ content: [{ type: "text", text: Q }] });
-	expect(s.renderer!({ text: "Replace X with Y" })).toBe(Q);
+	expect(s.renderer!({ text: "Replace X with Y", message: { timestamp: Date.now() } })).toBe(Q);
+});
+
+test("replies written before the step started keep their text on screen", async () => {
+	const { s } = await approved("ME");
+	const before = getTask()!.current!.startedAt - 1;
+	expect(s.renderer!({ text: "Here is the plan.", message: { timestamp: before } })).toBe("Here is the plan.");
+});
+
+test("an answer given through the ask tool ends the opening", async () => {
+	const { s } = await approved("ME");
+	await s.fire("tool_result", { toolName: "ask", input: {}, content: [{ type: "text", text: "only line 2" }], isError: false });
+	expect(getTask()!.current!.awaitingOperator).toBe(false);
+	expect(openingQuestion()).toBeNull();
 });
 
 test("the replacement keeps block count, order and non-text blocks", async () => {

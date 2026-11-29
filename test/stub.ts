@@ -67,10 +67,13 @@ export function makeStub(opts: StubOptions) {
 	const ephemeral = opts.ephemeral === null ? null : [...(opts.ephemeral ?? [])];
 	const prompts: string[] = [];
 	const widgets = new Map<string, string[] | undefined>();
+	/** Titles of every select / editor dialog opened, in order. */
+	const dialogs: string[] = [];
 	let renderer: Fn | undefined;
 	let active = [...INITIAL_ACTIVE];
 
 	const nextUi = (kind: string, title: string) => {
+		dialogs.push(title);
 		if (ui.length === 0) throw new Error(`unexpected ${kind}: ${title}`);
 		return ui.shift();
 	};
@@ -156,6 +159,7 @@ export function makeStub(opts: StubOptions) {
 		ui,
 		prompts,
 		widgets,
+		dialogs,
 		get active() {
 			return active;
 		},

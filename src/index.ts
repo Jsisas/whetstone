@@ -8,7 +8,7 @@ import { onBashResult } from "./debug.ts";
 import { onBeforeAgentStart } from "./explain.ts";
 import * as git from "./git.ts";
 import { addText, getIndex, stripBlocks } from "./ladder.ts";
-import { onInput, openingQuestion } from "./opening.ts";
+import { endOpening, openingQuestion } from "./opening.ts";
 import { registerPlanTool } from "./plan-tool.ts";
 import { gate, toolsFor } from "./policy.ts";
 import { restoreRenderer } from "./render-setting.ts";
@@ -61,6 +61,8 @@ export default function whetstone(pi: ExtensionAPI): void {
 	pi.on("tool_call", (event, ctx) => gate({ toolName: event.toolName, input: event.input as Record<string, unknown> }, ctx, deps));
 
 	pi.on("tool_result", async (event, ctx) => {
+		// an answer given through the ask dialog is the operator's reply too
+		if (event.toolName === "ask") endOpening(pi);
 		if (event.toolName === "read" && ladderLevel() !== null) {
 			for (const block of event.content) if (block.type === "text") addText(getIndex(), block.text);
 		}
@@ -91,12 +93,15 @@ export default function whetstone(pi: ExtensionAPI): void {
 	pi.on("before_agent_start", event => onBeforeAgentStart(event));
 
 	pi.on("input", event => {
-		onInput(pi, event);
+		if (event.source === "interactive") endOpening(pi);
 		return undefined;
 	});
 
-	pi.registerAssistantTextRenderer(({ text }) => {
+	pi.registerAssistantTextRenderer(({ text, message }) => {
+		// only replies written since the step began: a transcript rebuild must not turn older replies into the question
+		const q = openingQuestion();
+		if (q !== null && message.timestamp >= getTask()!.current!.startedAt) return q;
 		const level = ladderLevel();
-		return openingQuestion() ?? (level === null ? undefined : stripBlocks(text, level, getIndex()));
+		return level === null ? undefined : stripBlocks(text, level, getIndex());
 	});
 }

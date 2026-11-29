@@ -47,7 +47,8 @@ export async function runPlanCheck(deps: Deps, ctx: ExtensionContext, task: Task
 	if (asked.value === null) return unavailable();
 	const question = asked.value;
 
-	const answer = ((await ctx.ui.editor(`Plan check: ${question}`, "")) ?? "").trim();
+	// dialogs draw the title's first line as a one-line heading; later lines wrap, so long text goes there
+	const answer = ((await ctx.ui.editor(`Plan check\n${question}`, "")) ?? "").trim();
 
 	const graded = await askJson(
 		ctx,
@@ -74,5 +75,5 @@ export async function runPlanCheck(deps: Deps, ctx: ExtensionContext, task: Task
 		await logEvent(deps, ctx, "plan_check", { result: "correct" });
 		return "start";
 	}
-	return choose(`Not quite: ${graded.value.explanation}`, answer ? "wrong" : "empty");
+	return choose(`Not quite\n${graded.value.explanation}`, answer ? "wrong" : "empty");
 }

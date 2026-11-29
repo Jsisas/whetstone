@@ -37,6 +37,12 @@ test("a wrong answer explains and lets the operator go back to the plan", async 
 	expect(checks).toEqual(["wrong"]);
 });
 
+test("the question and explanation sit below the dialog heading so long text wraps instead of being cut off", async () => {
+	const { s } = await submit([APPROVE, "dunno", BACK, "— Cancel task"], [QUESTION, WRONG]);
+	expect(s.dialogs[1]).toBe("Plan check\nWhy first?");
+	expect(s.dialogs[2]).toBe("Not quite\nNo.");
+});
+
 test("going back and approving again asks a fresh question", async () => {
 	const { s, checks } = await submit([APPROVE, "x", BACK, APPROVE, "y"], [QUESTION, WRONG, QUESTION, CORRECT]);
 	expect(getTask()!.phase).toBe("step");
