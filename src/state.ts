@@ -6,6 +6,8 @@ import type { Phase, PlanStep, StepState, TaskState, WhetConfig } from "./types.
 // Module globals: shared by the main session and its subagents, so subagents inherit the gate.
 let task: TaskState | null = null;
 let enabled = true;
+/** Called after every persist, so views derived from task state (the step card) follow each change. */
+let persistListener: (() => void) | null = null;
 
 export const STATE_ENTRY = "whetstone-state";
 
@@ -83,8 +85,13 @@ export async function applyTools(pi: ExtensionAPI, names: readonly string[]): Pr
 	await pi.setActiveTools([...new Set(names)].filter(n => known.has(n)));
 }
 
+export function setPersistListener(fn: (() => void) | null): void {
+	persistListener = fn;
+}
+
 export function persist(pi: ExtensionAPI): void {
 	pi.appendEntry(STATE_ENTRY, { v: 1, enabled, task });
+	persistListener?.();
 }
 
 interface StateEntry {
@@ -122,5 +129,6 @@ export function restore(entries: readonly unknown[]): boolean {
 export function __resetForTests(): void {
 	task = null;
 	enabled = true;
+	persistListener = null;
 	resetIndex();
 }

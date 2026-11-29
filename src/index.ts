@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { syncCard } from "./card.ts";
 import { registerCommands } from "./commands.ts";
 import { refreshConfig } from "./config.ts";
 import { onBashResult } from "./debug.ts";
@@ -10,7 +11,7 @@ import { addText, getIndex, stripBlocks } from "./ladder.ts";
 import { registerPlanTool } from "./plan-tool.ts";
 import { gate, toolsFor } from "./policy.ts";
 import { restoreRenderer } from "./render-setting.ts";
-import { applyTools, currentStep, getTask, restore } from "./state.ts";
+import { applyTools, currentStep, getTask, isEnabled, restore, setPersistListener } from "./state.ts";
 import { prepareMeStep, registerFinishTool } from "./steps.ts";
 import type { Deps } from "./types.ts";
 
@@ -31,6 +32,7 @@ export default function whetstone(pi: ExtensionAPI): void {
 
 	const resume = async (_event: unknown, ctx: ExtensionContext) => {
 		if (ctx.agent.kind !== "main") return;
+		setPersistListener(() => syncCard(ctx.ui, isEnabled() ? getTask() : null));
 		const notify = (w: string) => ctx.ui.notify(w, "warning");
 		const previous = getTask();
 		restore(ctx.sessionManager.getBranch());
@@ -41,6 +43,7 @@ export default function whetstone(pi: ExtensionAPI): void {
 				await applyTools(pi, previous.savedTools);
 				await restoreRenderer(pi);
 			}
+			syncCard(ctx.ui, null);
 			return;
 		}
 		const config = await refreshConfig(task.repoRoot, agentDir, notify);
@@ -49,6 +52,7 @@ export default function whetstone(pi: ExtensionAPI): void {
 		if (step?.owner === "ME" && (task.phase === "step" || task.phase === "debug")) await prepareMeStep(deps, ctx, task, step);
 		const where = task.current ? ` at step ${task.current.index + 1}` : "";
 		ctx.ui.notify(`Whetstone: resumed task "${task.description}"${where} (${task.phase}).`, "info");
+		syncCard(ctx.ui, task);
 	};
 	pi.on("session_start", resume);
 	pi.on("session_switch", resume);

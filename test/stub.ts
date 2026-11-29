@@ -66,6 +66,7 @@ export function makeStub(opts: StubOptions) {
 	const ui = [...(opts.ui ?? [])];
 	const ephemeral = opts.ephemeral === null ? null : [...(opts.ephemeral ?? [])];
 	const prompts: string[] = [];
+	const widgets = new Map<string, string[] | undefined>();
 	let renderer: Fn | undefined;
 	let active = [...INITIAL_ACTIVE];
 
@@ -127,6 +128,9 @@ export function makeStub(opts: StubOptions) {
 			editor: async (title: string) => nextUi("editor", title),
 			input: async (title: string) => nextUi("input", title),
 			notify: (msg: string, type?: string) => notes.push({ msg, type }),
+			setWidget: (key: string, lines: string[] | undefined) => {
+				widgets.set(key, lines);
+			},
 		},
 		runEphemeralTurn:
 			ephemeral === null
@@ -151,6 +155,7 @@ export function makeStub(opts: StubOptions) {
 		notes,
 		ui,
 		prompts,
+		widgets,
 		get active() {
 			return active;
 		},

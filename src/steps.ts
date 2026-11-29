@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path";
 import type { ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { cardLines } from "./card.ts";
 import { configForRoot } from "./config.ts";
 import * as git from "./git.ts";
 import { addText, getIndex } from "./ladder.ts";
@@ -62,6 +63,8 @@ export async function enterStep(deps: Deps, ctx: ExtensionContext): Promise<stri
 	cur.baseTree = await git.writeTree(deps.pi, task.repoRoot);
 	await applyTools(deps.pi, toolsFor(task, config));
 	await logEvent(deps, ctx, "step_start", { step: cur.index + 1, owner: step.owner, files: step.files });
+	// hosts without widgets: show the card once as a note
+	if (typeof ctx.ui.setWidget !== "function") ctx.ui.notify(cardLines(task)!.join("\n"), "info");
 	if (step.owner === "AI") return aiBrief(task, config);
 	await prepareMeStep(deps, ctx, task, step);
 	return meBrief(task);
