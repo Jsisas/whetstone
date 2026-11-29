@@ -126,3 +126,23 @@ test("/whet off clears the arming", async () => {
 	expect(isArmed()).toBe(false);
 	expect(s.widgets.get(WIDGET_KEY)).toBeUndefined();
 });
+
+for (const text of ["!git log", "!!ls", "$ print(1)", "$$ x = 2"]) {
+	test(`local execution input "${text}" neither starts nor answers`, async () => {
+		const s = await armed();
+		await s.fire("input", input(text));
+		expect(getTask()).toBeNull();
+		expect(isArmed()).toBe(true);
+		await s.fire("input", input("add retry"));
+		await s.fire("input", input(text));
+		expect(getTask()!.planningAnswers).toBe(0);
+	});
+}
+
+test("switching sessions drops the arming", async () => {
+	const s = await armed();
+	await s.fire("session_switch", {});
+	expect(isArmed()).toBe(false);
+	await s.fire("input", input("hello"));
+	expect(getTask()).toBeNull();
+});

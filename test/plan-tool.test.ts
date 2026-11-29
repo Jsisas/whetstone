@@ -110,7 +110,14 @@ test("dismissing the picker sends the plan back to planning instead of cancellin
 
 const floor = (repo: string) => writeFile(repo, ".omp/whetstone.yml", "planning:\n  minQuestions: 2\n");
 const answer = (text: string) => ({ type: "input", text, source: "interactive" });
-const askResult = (isError: boolean) => ({ toolName: "ask", input: {}, content: [{ type: "text", text: "a" }], isError });
+const ANSWERED = { answers: [{ question: "q", answer: "a" }] };
+const askResult = (isError: boolean, details: Record<string, unknown> = ANSWERED) => ({
+	toolName: "ask",
+	input: {},
+	content: [{ type: "text", text: "a" }],
+	details,
+	isError,
+});
 
 test("a plan before the minimum number of answers is rejected", async () => {
 	const s = await planning([], floor);
@@ -138,6 +145,19 @@ test("a failed ask does not count as an answer", async () => {
 	const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step()] });
 	expect(r.text).toStartWith("WHETSTONE_PLAN_REJECTED: the operator has answered 1 of the 2 questions");
 });
+
+for (const [name, details] of [
+	["with no answers", { answers: [] }],
+	["that timed out", { ...ANSWERED, timedOut: true }],
+] as const) {
+	test(`an ask result ${name} does not count as an answer`, async () => {
+		const s = await planning([], floor);
+		await s.fire("input", answer("only on 5xx"));
+		await s.fire("tool_result", askResult(false, details));
+		const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step()] });
+		expect(r.text).toStartWith("WHETSTONE_PLAN_REJECTED: the operator has answered 1 of the 2 questions");
+	});
+}
 
 test("the planning brief sets the interview rules and the floor", () => {
 	const brief = planningBrief("x", DEFAULTS);

@@ -13,7 +13,7 @@ import { endOpening, openingQuestion } from "./opening.ts";
 import { registerPlanTool } from "./plan-tool.ts";
 import { gate, toolsFor } from "./policy.ts";
 import { restoreRenderer } from "./render-setting.ts";
-import { applyTools, currentStep, getTask, isEnabled, restore, setPersistListener } from "./state.ts";
+import { applyTools, currentStep, getTask, isEnabled, restore, setArmed, setPersistListener } from "./state.ts";
 import { prepareMeStep, registerFinishTool } from "./steps.ts";
 import type { Deps } from "./types.ts";
 
@@ -38,6 +38,8 @@ export default function whetstone(pi: ExtensionAPI): void {
 		const notify = (w: string) => ctx.ui.notify(w, "warning");
 		const previous = getTask();
 		restore(ctx.sessionManager.getBranch());
+		// an arming belongs to the session it was made in
+		setArmed(false);
 		await refreshConfig(await git.repoRoot(pi, ctx.cwd), agentDir, notify);
 		const task = getTask();
 		if (!task) {
@@ -63,8 +65,12 @@ export default function whetstone(pi: ExtensionAPI): void {
 
 	pi.on("tool_result", async (event, ctx) => {
 		// an answer given through the ask dialog is the operator's reply too
-		if (event.toolName === "ask") endOpening(pi);
-		if (event.toolName === "ask" && !event.isError) countAnswer(pi);
+		if (event.toolName === "ask") {
+			endOpening(pi);
+			// a form omp refused to show, or one the deadline submitted, holds no answer from the operator
+			const details = event.details as { answers?: unknown[]; timedOut?: boolean } | undefined;
+			if (!event.isError && (details?.answers?.length ?? 0) > 0 && !details?.timedOut) countAnswer(pi);
+		}
 		if (event.toolName === "read" && ladderLevel() !== null) {
 			for (const block of event.content) if (block.type === "text") addText(getIndex(), block.text);
 		}
