@@ -30,8 +30,9 @@ export function meBrief(task: TaskState): string {
 	const step = task.steps[cur.index]!;
 	return [
 		`WHETSTONE — STEP ${cur.index + 1}/${task.steps.length} IS THE OPERATOR'S: ${step.title}`,
-		"You may not edit any file. Work as their pair: ask what they plan to do, explain concepts,",
-		"point at the files and lines that matter. Do not write the code for them.",
+		"You may not edit any file. The operator sees a step card with this step's why, done and first question.",
+		`End your turn with only this question: ${step.firstQuestion}`,
+		"After they answer, respond to their answer first (what was right, what was missing), then explain the why and point at the files and lines that matter. Never hand them a list of edits.",
 		"Code blocks you produce are withheld unless they quote code already in this repository.",
 		`Files: ${step.files.join(", ")}`,
 		`Proves it works: ${step.verify}`,

@@ -8,6 +8,7 @@ import { onBashResult } from "./debug.ts";
 import { onBeforeAgentStart } from "./explain.ts";
 import * as git from "./git.ts";
 import { addText, getIndex, stripBlocks } from "./ladder.ts";
+import { onInput, openingQuestion } from "./opening.ts";
 import { registerPlanTool } from "./plan-tool.ts";
 import { gate, toolsFor } from "./policy.ts";
 import { restoreRenderer } from "./render-setting.ts";
@@ -67,6 +68,19 @@ export default function whetstone(pi: ExtensionAPI): void {
 	});
 
 	pi.on("assistant_message", event => {
+		const q = openingQuestion();
+		if (q !== null) {
+			// keep block count and order: the first text block carries the question, later ones are emptied
+			let first = true;
+			return {
+				content: event.message.content.map(b => {
+					if (b.type !== "text") return b;
+					const text = first ? q : "";
+					first = false;
+					return { ...b, text };
+				}),
+			};
+		}
 		const level = ladderLevel();
 		if (level === null) return undefined;
 		return {
@@ -76,8 +90,13 @@ export default function whetstone(pi: ExtensionAPI): void {
 
 	pi.on("before_agent_start", event => onBeforeAgentStart(event));
 
+	pi.on("input", event => {
+		onInput(pi, event);
+		return undefined;
+	});
+
 	pi.registerAssistantTextRenderer(({ text }) => {
 		const level = ladderLevel();
-		return level === null ? undefined : stripBlocks(text, level, getIndex());
+		return openingQuestion() ?? (level === null ? undefined : stripBlocks(text, level, getIndex()));
 	});
 }
