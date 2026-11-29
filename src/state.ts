@@ -8,6 +8,7 @@ let task: TaskState | null = null;
 let enabled = true;
 /** Called after every persist, so views derived from task state (the step card) follow each change. */
 let persistListener: (() => void) | null = null;
+let armed = false;
 
 export const STATE_ENTRY = "whetstone-state";
 
@@ -23,6 +24,15 @@ export function setEnabled(on: boolean): void {
 	enabled = on;
 }
 
+/** Bare /whet: the operator's next message starts a task. Not persisted. */
+export function isArmed(): boolean {
+	return armed;
+}
+
+export function setArmed(on: boolean): void {
+	armed = on;
+}
+
 export type TaskInit = Pick<TaskState, "id" | "description" | "repoRoot" | "repoKey" | "savedTools">;
 
 export function startTask(init: TaskInit): TaskState {
@@ -34,6 +44,7 @@ export function startTask(init: TaskInit): TaskState {
 		current: null,
 		returnPhase: null,
 		quizResult: null,
+		planningAnswers: 0,
 	};
 	resetIndex();
 	return task;
@@ -115,6 +126,8 @@ export function restore(entries: readonly unknown[]): boolean {
 				}
 			}
 			if (task.current && typeof task.current.awaitingOperator !== "boolean") task.current.awaitingOperator = false;
+			// sessions saved before the planning interview lack the answer count
+			if (typeof task.planningAnswers !== "number") task.planningAnswers = 0;
 		}
 		if (task?.phase === "quiz") task.phase = "review";
 		resetIndex();
@@ -129,6 +142,7 @@ export function restore(entries: readonly unknown[]): boolean {
 export function __resetForTests(): void {
 	task = null;
 	enabled = true;
+	armed = false;
 	persistListener = null;
 	resetIndex();
 }

@@ -54,6 +54,8 @@ export interface TaskState {
 	returnPhase: Phase | null;
 	quizResult: QuizResult | null;
 	savedTools: string[];
+	/** Operator replies counted while planning; whet_submit_plan needs config.planning.minQuestions of them. */
+	planningAnswers: number;
 }
 
 export interface WhetConfig {
@@ -64,6 +66,7 @@ export interface WhetConfig {
 	protectedPaths: string[];
 	budget: { lines: number; files: number };
 	quiz: { length: number; passRatio: number };
+	planning: { minQuestions: number };
 	allowedCommands: string[];
 	testCommands: string[];
 	extraReadOnlyTools: string[];

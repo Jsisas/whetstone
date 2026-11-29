@@ -16,10 +16,19 @@ interface PlanParams {
 const REJECT = "— Reject and re-plan";
 const CANCEL = "— Cancel task";
 
-export function planningBrief(description: string, config: WhetConfig): string {
+export function planningBrief(description: string | null, config: WhetConfig): string {
+	const min = config.planning.minQuestions;
 	const lines = [
 		"WHETSTONE PLANNING MODE. You may read, search and ask, and nothing else.",
-		`Produce a step plan and submit it with the ${SUBMIT_PLAN} tool. Rules:`,
+		"First interview the operator, then plan. Interview rules:",
+		"- explore the code before asking; never ask what the code already answers",
+		"- ask one question at a time and give your suggested answer with it",
+		"- a question with a few clear options: use the ask tool; an open question: ask it in chat and end your turn",
+		"- cover what they want and why, what done looks like, edge cases, constraints, and how the code involved works today: ask the operator to explain it, and correct them gently",
+		min > 0
+			? `- ${SUBMIT_PLAN} is rejected until the operator has answered ${min} questions; after that keep asking until nothing load-bearing is open`
+			: "- keep asking until nothing load-bearing is open",
+		`Then produce a step plan and submit it with the ${SUBMIT_PLAN} tool. Plan rules:`,
 		'- every step names an owner: "ME" (the operator writes the code) or "AI" (you do)',
 		"- give the operator the steps that teach them the most; give yourself boilerplate and mechanical work",
 		"- every step lists the repo-relative files it may touch; no step may touch a file it did not list",
@@ -28,7 +37,7 @@ export function planningBrief(description: string, config: WhetConfig): string {
 		"- every step gives why (why it exists, in terms of the task's goal), done (what is observably true when it is finished, in plain words) and firstQuestion (the question that opens the step if the operator owns it)",
 	];
 	if (config.corePaths.length > 0) lines.push(`- steps touching ${config.corePaths.join(", ")} must be owned by ME`);
-	lines.push(`Task: ${description}`);
+	lines.push(`Task: ${description ?? "the operator's message below, including any images it carries."}`);
 	return lines.join("\n");
 }
 
@@ -93,6 +102,12 @@ export function registerPlanTool(deps: Deps): void {
 			};
 			if (!task || task.phase !== "planning") return rejected("no task is being planned.");
 			const config = configForRoot(task.repoRoot);
+			const min = config.planning.minQuestions;
+			if (task.planningAnswers < min) {
+				return rejected(
+					`the operator has answered ${task.planningAnswers} of the ${min} questions required before a plan; keep interviewing them, one question at a time.`,
+				);
+			}
 			const steps: PlanStep[] = params.steps.map(s => ({ ...s, files: [...s.files] }));
 			const invalid = validatePlan(steps, task.repoRoot, config);
 			if (invalid) return rejected(invalid);

@@ -139,3 +139,10 @@ test("restoring a session saved before why/done/firstQuestion fills them with bl
 	expect([step.why, step.done, step.firstQuestion]).toEqual(["", "", ""]);
 	expect(getTask()!.current!.awaitingOperator).toBe(false);
 });
+
+test("restoring a session saved before the planning interview starts its answer count at 0", () => {
+	const task = { id: "t1", description: "d", summary: "", phase: "planning", repoRoot: "/r", repoKey: "local:r", steps: [], current: null, returnPhase: null, quizResult: null, savedTools: [] };
+	__resetForTests();
+	restore([{ type: "custom", customType: "whetstone-state", data: { v: 1, enabled: true, task } }]);
+	expect(getTask()!.planningAnswers).toBe(0);
+});

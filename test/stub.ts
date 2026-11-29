@@ -55,6 +55,8 @@ export function makeStub(opts: StubOptions) {
 	__resetConfigCache();
 	__resetPolicyCache();
 	const agentDir = opts.agentDir ?? mkdtempSync(join(tmpdir(), "whet-agent-"));
+	// tests submit plans without an interview unless they set planning.minQuestions in the project config
+	if (!opts.agentDir) writeFile(agentDir, "whetstone/config.yml", "planning:\n  minQuestions: 0\n");
 	const handlers = new Map<string, Fn[]>();
 	const tools = new Map<string, any>();
 	const commands = new Map<string, any>();

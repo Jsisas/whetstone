@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { ExtensionCommandContext, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { WIDGET_KEY } from "./card.ts";
 import { configForRoot, configYaml, projectConfigPath, refreshConfig, userConfigPath } from "./config.ts";
 import { DEBUG_CONTEXT, enterDebug } from "./debug.ts";
 import * as git from "./git.ts";
@@ -9,7 +10,7 @@ import { logEvent, readLog } from "./log.ts";
 import { planningBrief } from "./plan-tool.ts";
 import { toolsFor } from "./policy.ts";
 import { restoreRenderer } from "./render-setting.ts";
-import { applyTools, currentStep, getTask, isEnabled, persist, setEnabled, setPhase, startTask } from "./state.ts";
+import { applyTools, currentStep, getTask, isEnabled, persist, setArmed, setEnabled, setPhase, startTask } from "./state.ts";
 import { renderStats } from "./stats.ts";
 import { advance, aiBrief, finishTask } from "./steps.ts";
 import type { Deps } from "./types.ts";
@@ -19,7 +20,8 @@ export const SUBCOMMANDS = ["help", "status", "task", "cases", "hint", "show", "
 export const HELP = `Whetstone — plan-first AI coding that keeps your skills sharp
 
 Workflow
-  1. /whet task <description>   The agent reads the code and submits a step plan. It cannot edit yet.
+  1. /whet, then your next message   Or /whet task <description>. The agent reads the code and interviews you
+                                     (at least planning.minQuestions answers), then submits a step plan. It cannot edit yet.
   2. Approve the plan            Flip any step between ME (you write it) and AI (the agent writes it).
   3. AI step                     The agent edits only the files the step declared, within the line budget.
                                  Test files stay locked until you write the cases: /whet cases.
@@ -31,6 +33,7 @@ Workflow
   7. Repeat until the plan is done; you commit.
 
 Commands
+  /whet               arm Whetstone: your next message (text or pasted pictures) starts a task
   /whet task <desc>   start a task (planning mode)
   /whet cases         write test cases; unlocks test files in an AI step
   /whet hint          ME step: allow generic code examples
@@ -78,6 +81,42 @@ function statusText(): string {
 	return `${head}"${task.description}" — ${task.phase}, step ${cur.index + 1}/${task.steps.length} (${step.owner}): ${step.title}; hints: ${hints}; tests ${cur.testsLocked ? "locked" : "unlocked"}.`;
 }
 
+/** Start planning. `viaMessage`: the operator's own message (with any images) carries the task and triggers the turn. */
+export async function startPlanning(deps: Deps, ctx: ExtensionContext, description: string, viaMessage: boolean): Promise<boolean> {
+	const { pi } = deps;
+	const fail = (msg: string) => {
+		ctx.ui.notify(msg, "error");
+		return false;
+	};
+	if (getTask()) return fail("WHETSTONE: finish the current task or /whet off first.");
+	if (ctx.mode !== "tui") return fail("WHETSTONE: Whetstone needs the interactive TUI.");
+	const root = await git.repoRoot(pi, ctx.cwd);
+	if (!root) return fail("WHETSTONE: not inside a git repository.");
+	if (!isEnabled()) return fail("WHETSTONE: Whetstone is off. /whet on first.");
+	const config = await refreshConfig(root, deps.agentDir, w => ctx.ui.notify(w, "warning"));
+	const task = startTask({
+		id: crypto.randomUUID(),
+		description,
+		repoRoot: root,
+		repoKey: await git.repoKey(pi, root),
+		savedTools: pi.getActiveTools(),
+	});
+	setArmed(false);
+	await logEvent(deps, ctx, "task_start", { description });
+	await applyTools(pi, toolsFor(task, config));
+	persist(pi);
+	ctx.ui.notify(`Whetstone: planning "${description}". The agent can only read until you approve a plan.`, "info");
+	if (viaMessage) {
+		pi.sendMessage({ customType: "whetstone", display: true, content: planningBrief(null, config) }, { deliverAs: "nextTurn" });
+	} else {
+		pi.sendMessage(
+			{ customType: "whetstone", display: true, content: planningBrief(description, config) },
+			{ deliverAs: "nextTurn", triggerTurn: true },
+		);
+	}
+	return true;
+}
+
 type Handler = (args: string, ctx: ExtensionCommandContext) => Promise<void>;
 
 export function registerCommands(deps: Deps): void {
@@ -87,6 +126,21 @@ export function registerCommands(deps: Deps): void {
 	const inMeStep = () => {
 		const t = getTask();
 		return !!t && (t.phase === "step" || t.phase === "debug") && currentStep()?.owner === "ME";
+	};
+
+	const armIntake = async (ctx: ExtensionContext) => {
+		if (getTask()) return ctx.ui.notify(`${statusText()} Run /whet help for the workflow.`, "info");
+		if (ctx.mode !== "tui") return error(ctx, "WHETSTONE: Whetstone needs the interactive TUI.");
+		if (!(await git.repoRoot(pi, ctx.cwd))) return error(ctx, "WHETSTONE: not inside a git repository.");
+		if (!isEnabled()) {
+			setEnabled(true);
+			await logEvent(deps, ctx, "whet_on");
+			persist(pi);
+		}
+		setArmed(true);
+		const prompt = "Send your task as your next message: type it, or paste text or pictures.";
+		ctx.ui.notify(`Whetstone on. ${prompt}`, "info");
+		ctx.ui.setWidget?.(WIDGET_KEY, [`WHETSTONE · ${prompt}`], { placement: "aboveEditor" });
 	};
 
 	const ladder = (level: 1 | 2): Handler => async (_args, ctx) => {
@@ -154,29 +208,9 @@ export function registerCommands(deps: Deps): void {
 		},
 
 		async task(args, ctx) {
-			if (getTask()) return error(ctx, "WHETSTONE: finish the current task or /whet off first.");
 			const description = args.trim();
-			if (!description) return error(ctx, "WHETSTONE: describe the task, e.g. /whet task add retry to the HTTP client.");
-			if (ctx.mode !== "tui") return error(ctx, "WHETSTONE: Whetstone needs the interactive TUI.");
-			const root = await git.repoRoot(pi, ctx.cwd);
-			if (!root) return error(ctx, "WHETSTONE: not inside a git repository.");
-			if (!isEnabled()) return error(ctx, "WHETSTONE: Whetstone is off. /whet on first.");
-			const config = await refreshConfig(root, deps.agentDir, w => ctx.ui.notify(w, "warning"));
-			const task = startTask({
-				id: crypto.randomUUID(),
-				description,
-				repoRoot: root,
-				repoKey: await git.repoKey(pi, root),
-				savedTools: pi.getActiveTools(),
-			});
-			await logEvent(deps, ctx, "task_start", { description });
-			await applyTools(pi, toolsFor(task, config));
-			persist(pi);
-			ctx.ui.notify(`Whetstone: planning "${description}". The agent can only read until you approve a plan.`, "info");
-			pi.sendMessage(
-				{ customType: "whetstone", display: true, content: planningBrief(description, config) },
-				{ deliverAs: "nextTurn", triggerTurn: true },
-			);
+			if (!getTask() && !description) return error(ctx, "WHETSTONE: describe the task, e.g. /whet task add retry to the HTTP client.");
+			await startPlanning(deps, ctx, description, false);
 		},
 
 		async cases(_args, ctx) {
@@ -266,6 +300,8 @@ export function registerCommands(deps: Deps): void {
 
 		async off(_args, ctx) {
 			setEnabled(false);
+			setArmed(false);
+			ctx.ui.setWidget?.(WIDGET_KEY, undefined);
 			if (getTask()) await finishTask(deps, ctx, "off", "whet_off");
 			else {
 				await logEvent(deps, ctx, "whet_off", { step: null });
@@ -309,10 +345,7 @@ export function registerCommands(deps: Deps): void {
 		},
 		async handler(args: string, ctx: ExtensionCommandContext) {
 			const trimmed = args.trim();
-			if (!trimmed) {
-				ctx.ui.notify(`${statusText()} Run /whet help for the workflow.`, "info");
-				return;
-			}
+			if (!trimmed) return armIntake(ctx);
 			const space = trimmed.search(/\s/);
 			const sub = space === -1 ? trimmed : trimmed.slice(0, space);
 			const rest = space === -1 ? "" : trimmed.slice(space + 1);

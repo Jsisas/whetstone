@@ -7,6 +7,7 @@ import { refreshConfig } from "./config.ts";
 import { onBashResult } from "./debug.ts";
 import { onBeforeAgentStart } from "./explain.ts";
 import * as git from "./git.ts";
+import { countAnswer, onInput } from "./intake.ts";
 import { addText, getIndex, stripBlocks } from "./ladder.ts";
 import { endOpening, openingQuestion } from "./opening.ts";
 import { registerPlanTool } from "./plan-tool.ts";
@@ -63,6 +64,7 @@ export default function whetstone(pi: ExtensionAPI): void {
 	pi.on("tool_result", async (event, ctx) => {
 		// an answer given through the ask dialog is the operator's reply too
 		if (event.toolName === "ask") endOpening(pi);
+		if (event.toolName === "ask" && !event.isError) countAnswer(pi);
 		if (event.toolName === "read" && ladderLevel() !== null) {
 			for (const block of event.content) if (block.type === "text") addText(getIndex(), block.text);
 		}
@@ -92,10 +94,7 @@ export default function whetstone(pi: ExtensionAPI): void {
 
 	pi.on("before_agent_start", event => onBeforeAgentStart(event));
 
-	pi.on("input", event => {
-		if (event.source === "interactive") endOpening(pi);
-		return undefined;
-	});
+	pi.on("input", (event, ctx) => onInput(deps, event, ctx));
 
 	pi.registerAssistantTextRenderer(({ text, message }) => {
 		// only replies written since the step began: a transcript rebuild must not turn older replies into the question

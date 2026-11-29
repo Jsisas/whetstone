@@ -47,6 +47,7 @@ function task(phase: Phase, steps: PlanStep[], index: number | null = 0): TaskSt
 		returnPhase: null,
 		quizResult: null,
 		savedTools: [],
+		planningAnswers: 0,
 	};
 }
 

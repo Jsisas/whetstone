@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { DEFAULTS } from "../src/config.ts";
+import { planningBrief } from "../src/plan-tool.ts";
 import { getTask } from "../src/state.ts";
 import { INITIAL_ACTIVE, makeRepo, makeStub, writeFile } from "./stub.ts";
 
@@ -104,4 +106,46 @@ test("dismissing the picker sends the plan back to planning instead of cancellin
 	expect(r.isError).toBe(true);
 	expect(r.text).toStartWith("WHETSTONE_PLAN_REJECTED: the operator closed the plan picker");
 	expect(getTask()!.phase).toBe("planning");
+});
+
+const floor = (repo: string) => writeFile(repo, ".omp/whetstone.yml", "planning:\n  minQuestions: 2\n");
+const answer = (text: string) => ({ type: "input", text, source: "interactive" });
+const askResult = (isError: boolean) => ({ toolName: "ask", input: {}, content: [{ type: "text", text: "a" }], isError });
+
+test("a plan before the minimum number of answers is rejected", async () => {
+	const s = await planning([], floor);
+	const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step()] });
+	expect(r.isError).toBe(true);
+	expect(r.text).toBe(
+		"WHETSTONE_PLAN_REJECTED: the operator has answered 0 of the 2 questions required before a plan; keep interviewing them, one question at a time. Fix it and call whet_submit_plan again.",
+	);
+	expect(getTask()!.phase).toBe("planning");
+});
+
+test("chat replies and ask answers both count toward the minimum", async () => {
+	const s = await planning(["— Approve and start", "— Approve and start"], floor);
+	await s.fire("input", answer("only on 5xx"));
+	await s.fire("tool_result", askResult(false));
+	const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step()] });
+	expect(r.isError).toBe(false);
+	expect(getTask()!.phase).toBe("step");
+});
+
+test("a failed ask does not count as an answer", async () => {
+	const s = await planning([], floor);
+	await s.fire("input", answer("only on 5xx"));
+	await s.fire("tool_result", askResult(true));
+	const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step()] });
+	expect(r.text).toStartWith("WHETSTONE_PLAN_REJECTED: the operator has answered 1 of the 2 questions");
+});
+
+test("the planning brief sets the interview rules and the floor", () => {
+	const brief = planningBrief("x", DEFAULTS);
+	expect(brief).toContain("one question at a time");
+	expect(brief).toContain("answered 5 questions");
+	expect(planningBrief("x", { ...DEFAULTS, planning: { minQuestions: 0 } })).not.toContain("rejected until");
+});
+
+test("a brief without a description points at the operator's message", () => {
+	expect(planningBrief(null, DEFAULTS)).toEndWith("Task: the operator's message below, including any images it carries.");
 });
