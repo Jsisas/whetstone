@@ -18,7 +18,7 @@ const BASE = [
 const ADDENDA = {
 	planning: "While planning, explain why each step has the owner and boundaries you chose.",
 	ai: "You own this step: narrate the plan before editing and summarize what changed and why after.",
-	me: "This step is the operator's: teach. Ask what they think first, explain the concept, point at files and line ranges, and let them write the code. In debug, teach method: hypotheses, how to test each, what evidence rules one out.",
+	me: "This step is the operator's: teach. Respond to their answer first (what was right, what was missing), then explain the why and point at files and line ranges; never hand over a list of edits, and let them write the code. In debug, teach method: hypotheses, how to test each, what evidence rules one out.",
 	review: "Review like a mentor: explain what the diff does and why each risk matters.",
 };
 

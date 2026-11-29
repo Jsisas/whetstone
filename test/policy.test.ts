@@ -13,7 +13,7 @@ function inStep(repo: string, steps: PlanStep[], phase: Phase = "step") {
 	task.phase = phase;
 }
 
-const aiStep = (files: string[]): PlanStep => ({ title: "t", owner: "AI", files, estimatedLines: 10, verify: "bun test" });
+const aiStep = (files: string[]): PlanStep => ({ title: "t", owner: "AI", files, estimatedLines: 10, verify: "bun test", why: "w", done: "d", firstQuestion: "q?" });
 
 test("protected path is blocked inside a task with the exact reason", async () => {
 	const repo = makeRepo();

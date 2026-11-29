@@ -6,6 +6,9 @@ import type { Phase, PlanStep, StepState, TaskState, WhetConfig } from "./types.
 // Module globals: shared by the main session and its subagents, so subagents inherit the gate.
 let task: TaskState | null = null;
 let enabled = true;
+/** Called after every persist, so views derived from task state (the step card) follow each change. */
+let persistListener: (() => void) | null = null;
+let armed = false;
 
 export const STATE_ENTRY = "whetstone-state";
 
@@ -21,6 +24,15 @@ export function setEnabled(on: boolean): void {
 	enabled = on;
 }
 
+/** Bare /whet: the operator's next message starts a task. Not persisted. */
+export function isArmed(): boolean {
+	return armed;
+}
+
+export function setArmed(on: boolean): void {
+	armed = on;
+}
+
 export type TaskInit = Pick<TaskState, "id" | "description" | "repoRoot" | "repoKey" | "savedTools">;
 
 export function startTask(init: TaskInit): TaskState {
@@ -32,6 +44,7 @@ export function startTask(init: TaskInit): TaskState {
 		current: null,
 		returnPhase: null,
 		quizResult: null,
+		planningAnswers: 0,
 	};
 	resetIndex();
 	return task;
@@ -68,6 +81,7 @@ export function startStep(index: number, config: WhetConfig, now: number): StepS
 		debugStartedAt: null,
 		hintsAtDebugStart: 0,
 		baseTree: null,
+		awaitingOperator: step.owner === "ME" && step.firstQuestion.trim() !== "",
 	};
 	task.phase = "step";
 	task.returnPhase = null;
@@ -82,8 +96,13 @@ export async function applyTools(pi: ExtensionAPI, names: readonly string[]): Pr
 	await pi.setActiveTools([...new Set(names)].filter(n => known.has(n)));
 }
 
+export function setPersistListener(fn: (() => void) | null): void {
+	persistListener = fn;
+}
+
 export function persist(pi: ExtensionAPI): void {
 	pi.appendEntry(STATE_ENTRY, { v: 1, enabled, task });
+	persistListener?.();
 }
 
 interface StateEntry {
@@ -99,6 +118,17 @@ export function restore(entries: readonly unknown[]): boolean {
 		if (e?.type !== "custom" || e.customType !== STATE_ENTRY || !e.data) continue;
 		enabled = e.data.enabled !== false;
 		task = e.data.task ? structuredClone(e.data.task) : null;
+		if (task) {
+			// sessions saved before why-first steps lack these fields
+			for (const step of task.steps) {
+				for (const field of ["why", "done", "firstQuestion"] as const) {
+					if (typeof step[field] !== "string") step[field] = "";
+				}
+			}
+			if (task.current && typeof task.current.awaitingOperator !== "boolean") task.current.awaitingOperator = false;
+			// sessions saved before the planning interview lack the answer count
+			if (typeof task.planningAnswers !== "number") task.planningAnswers = 0;
+		}
 		if (task?.phase === "quiz") task.phase = "review";
 		resetIndex();
 		return true;
@@ -112,5 +142,7 @@ export function restore(entries: readonly unknown[]): boolean {
 export function __resetForTests(): void {
 	task = null;
 	enabled = true;
+	armed = false;
+	persistListener = null;
 	resetIndex();
 }

@@ -8,7 +8,7 @@ async function bash(command: string, ui: unknown[] = [], verify = "true") {
 	const repo = makeRepo();
 	const s = makeStub({ cwd: repo, ui });
 	startTask({ id: "t1", description: "d", repoRoot: repo, repoKey: "local:r", savedTools: [] });
-	getTask()!.steps = [{ title: "t", owner: "AI", files: ["src/a.ts"], estimatedLines: 1, verify }];
+	getTask()!.steps = [{ title: "t", owner: "AI", files: ["src/a.ts"], estimatedLines: 1, verify, why: "w", done: "d", firstQuestion: "q?" }];
 	startStep(0, DEFAULTS, Date.now());
 	const result = await s.fire("tool_call", { toolName: "bash", input: { command } });
 	return { result, uiLeft: s.ui.length };

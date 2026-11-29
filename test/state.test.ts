@@ -8,8 +8,8 @@ import { INITIAL_ACTIVE, makeRepo, makeStub, run, writeFile } from "./stub.ts";
 const PLAN = {
 	summary: "add a verbose flag",
 	steps: [
-		{ title: "Parse the flag", owner: "AI", files: ["src/a.ts"], estimatedLines: 10, verify: "bun test" },
-		{ title: "Print verbose output", owner: "ME", files: ["src/b.ts"], estimatedLines: 10, verify: "bun test" },
+		{ title: "Parse the flag", owner: "AI", files: ["src/a.ts"], estimatedLines: 10, verify: "bun test", why: "w", done: "d", firstQuestion: "q?" },
+		{ title: "Print verbose output", owner: "ME", files: ["src/b.ts"], estimatedLines: 10, verify: "bun test", why: "w", done: "d", firstQuestion: "q?" },
 	],
 };
 
@@ -20,8 +20,8 @@ test("full task: plan, AI step, staging gate, quiz, ME step, self-graded quiz, e
 	const repo = makeRepo({ "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
 	const s = makeStub({
 		cwd: repo,
-		ui: ["— Approve and start", "because", "nothing", "empty input"],
-		ephemeral: [QUESTIONS, ALL_CORRECT],
+		ui: ["— Approve and start", "because", "because", "nothing", "empty input"],
+		ephemeral: [JSON.stringify({ question: "Why this order?" }), JSON.stringify({ correct: true, explanation: "Right." }), QUESTIONS, ALL_CORRECT],
 	});
 
 	await s.command("task add a verbose flag");
@@ -95,9 +95,9 @@ test("full task: plan, AI step, staging gate, quiz, ME step, self-graded quiz, e
 
 test("session_start resumes an active task in the main session", async () => {
 	const repo = makeRepo();
-	const s = makeStub({ cwd: repo, ui: ["— Approve and start"] });
+	const s = makeStub({ cwd: repo, ui: ["— Approve and start", "— Approve and start"] });
 	await s.command("task tweak a");
-	await s.tool("whet_submit_plan", { summary: "s", steps: [{ title: "T", owner: "ME", files: ["src/a.ts"], estimatedLines: 1, verify: "true" }] });
+	await s.tool("whet_submit_plan", { summary: "s", steps: [{ title: "T", owner: "ME", files: ["src/a.ts"], estimatedLines: 1, verify: "true", why: "w", done: "d", firstQuestion: "q?" }] });
 	__resetForTests();
 	await s.fire("session_start", { type: "session_start" });
 	expect(getTask()!.phase).toBe("step");
@@ -106,9 +106,9 @@ test("session_start resumes an active task in the main session", async () => {
 
 test("a failing test command during a step enters debug mode until /whet found", async () => {
 	const repo = makeRepo();
-	const s = makeStub({ cwd: repo, ui: ["— Approve and start"] });
+	const s = makeStub({ cwd: repo, ui: ["— Approve and start", "— Approve and start"] });
 	await s.command("task fix a");
-	await s.tool("whet_submit_plan", { summary: "s", steps: [{ title: "T", owner: "AI", files: ["src/a.ts"], estimatedLines: 1, verify: "bun test" }] });
+	await s.tool("whet_submit_plan", { summary: "s", steps: [{ title: "T", owner: "AI", files: ["src/a.ts"], estimatedLines: 1, verify: "bun test", why: "w", done: "d", firstQuestion: "q?" }] });
 	const r = await s.fire("tool_result", { toolName: "bash", input: { command: "bun test" }, content: [], isError: true, details: { exitCode: 1 } });
 	expect(r.additionalContext).toStartWith("WHETSTONE DEBUG.");
 	expect(getTask()!.phase).toBe("debug");
@@ -117,4 +117,32 @@ test("a failing test command during a step enters debug mode until /whet found",
 	expect(getTask()!.phase).toBe("step");
 	expect(getTask()!.current!.debugger).toBe("me");
 	expect(s.userMessages.at(-1)).toBe("The operator found the cause: the import path is wrong\nFix it within the step's files.");
+});
+
+test("restoring a session saved before why/done/firstQuestion fills them with blanks", () => {
+	const task = {
+		id: "t1",
+		description: "d",
+		summary: "s",
+		phase: "step",
+		repoRoot: "/r",
+		repoKey: "local:r",
+		steps: [{ title: "T", owner: "ME", files: ["src/a.ts"], estimatedLines: 1, verify: "true" }],
+		current: { index: 0, startedAt: 0, testsLocked: false, hintLevel: 0, debugger: null, hintCount: 0, showCount: 0, solveCount: 0, debugStartedAt: null, hintsAtDebugStart: 0, baseTree: null },
+		returnPhase: null,
+		quizResult: null,
+		savedTools: [],
+	};
+	__resetForTests();
+	expect(restore([{ type: "custom", customType: "whetstone-state", data: { v: 1, enabled: true, task } }])).toBe(true);
+	const step = getTask()!.steps[0]!;
+	expect([step.why, step.done, step.firstQuestion]).toEqual(["", "", ""]);
+	expect(getTask()!.current!.awaitingOperator).toBe(false);
+});
+
+test("restoring a session saved before the planning interview starts its answer count at 0", () => {
+	const task = { id: "t1", description: "d", summary: "", phase: "planning", repoRoot: "/r", repoKey: "local:r", steps: [], current: null, returnPhase: null, quizResult: null, savedTools: [] };
+	__resetForTests();
+	restore([{ type: "custom", customType: "whetstone-state", data: { v: 1, enabled: true, task } }]);
+	expect(getTask()!.planningAnswers).toBe(0);
 });

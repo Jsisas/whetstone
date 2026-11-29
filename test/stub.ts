@@ -55,6 +55,8 @@ export function makeStub(opts: StubOptions) {
 	__resetConfigCache();
 	__resetPolicyCache();
 	const agentDir = opts.agentDir ?? mkdtempSync(join(tmpdir(), "whet-agent-"));
+	// tests submit plans without an interview unless they set planning.minQuestions in the project config
+	if (!opts.agentDir) writeFile(agentDir, "whetstone/config.yml", "planning:\n  minQuestions: 0\n");
 	const handlers = new Map<string, Fn[]>();
 	const tools = new Map<string, any>();
 	const commands = new Map<string, any>();
@@ -66,10 +68,14 @@ export function makeStub(opts: StubOptions) {
 	const ui = [...(opts.ui ?? [])];
 	const ephemeral = opts.ephemeral === null ? null : [...(opts.ephemeral ?? [])];
 	const prompts: string[] = [];
+	const widgets = new Map<string, string[] | undefined>();
+	/** Titles of every select / editor dialog opened, in order. */
+	const dialogs: string[] = [];
 	let renderer: Fn | undefined;
 	let active = [...INITIAL_ACTIVE];
 
 	const nextUi = (kind: string, title: string) => {
+		dialogs.push(title);
 		if (ui.length === 0) throw new Error(`unexpected ${kind}: ${title}`);
 		return ui.shift();
 	};
@@ -127,6 +133,9 @@ export function makeStub(opts: StubOptions) {
 			editor: async (title: string) => nextUi("editor", title),
 			input: async (title: string) => nextUi("input", title),
 			notify: (msg: string, type?: string) => notes.push({ msg, type }),
+			setWidget: (key: string, lines: string[] | undefined) => {
+				widgets.set(key, lines);
+			},
 		},
 		runEphemeralTurn:
 			ephemeral === null
@@ -151,6 +160,8 @@ export function makeStub(opts: StubOptions) {
 		notes,
 		ui,
 		prompts,
+		widgets,
+		dialogs,
 		get active() {
 			return active;
 		},

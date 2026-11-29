@@ -24,6 +24,7 @@ export const DEFAULTS: WhetConfig = {
 	protectedPaths: [],
 	budget: { lines: 150, files: 3 },
 	quiz: { length: 3, passRatio: 0.67 },
+	planning: { minQuestions: 5 },
 	allowedCommands: [
 		"cd", "ls", "cat", "head", "tail", "wc", "rg", "grep", "pwd", "which", "echo", "git", "diff",
 		"pytest", "tox", "mypy", "pyright", "ruff check", "ruff format --check", "uv run pytest", "uv run mypy", "uv run ruff check",
@@ -56,6 +57,8 @@ const EXPLAIN: Record<string, string> = {
 	quiz: "The quiz on each step's staged diff.",
 	"quiz.length": "Questions per quiz; 0 disables quizzes.",
 	"quiz.passRatio": "Share of questions you must get right to advance.",
+	planning: "The interview before the agent may submit a plan.",
+	"planning.minQuestions": "Answers you must give the agent's planning questions before it may submit a plan; 0 disables the minimum.",
 	allowedCommands: "Command prefixes (one or more words, e.g. \"npm test\") the agent may run without asking you; anything else (or any > redirection) needs your confirmation.",
 	testCommands: "Commands whose failure starts debug mode.",
 	extraReadOnlyTools: "Additional omp tools allowed in every phase (they must not write files).",
