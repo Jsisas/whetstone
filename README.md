@@ -9,15 +9,30 @@ Nothing is project-specific: defaults cover JS/TS, Python, Rust, Go, JVM, C/C++ 
 ```text
 1. /whet task <description>   The agent reads the code and submits a step plan. It cannot edit yet.
 2. Approve the plan            Flip any step between ME (you write it) and AI (the agent writes it).
+                               Approving asks one question about how the plan fits together; a wrong
+                               answer gets an explanation, and you can still start or go back to the plan.
 3. AI step                     The agent edits only the files the step declared, within the line budget.
                                Test files stay locked until you write the cases: /whet cases.
 4. ME step                     You write the code; the agent pairs with you but cannot edit.
+                               It opens with the step's first question: until you answer, every agent
+                               reply shows only that question.
                                Its code blocks are withheld: /whet hint for generic examples, /whet show for your code,
                                /whet solve for the full solution, /whet do-it to hand the step to the agent.
 5. A test or build fails       Debug mode: the agent asks for your hypothesis. /whet found <cause> unlocks the fix.
 6. Review                      Stage what you accept (git add), then /whet next and answer a short quiz on the diff.
 7. Repeat until the plan is done; you commit.
 ```
+
+Every plan step states what it is for, not only what to change:
+
+| Field | What it holds |
+| --- | --- |
+| `why` | why the step exists, in terms of the task's goal |
+| `done` | what is observably true when the step is finished, in plain words |
+| `firstQuestion` | the question that opens the step when you own it |
+| `files`, `estimatedLines`, `verify` | the files it may touch, its size, and the command that proves it works |
+
+While a task is active, a step card above the editor shows the current step's owner, why and done, its first question in a ME step, and the command to run next. During approval it lists every step with its why.
 
 | Command | What it does |
 | --- | --- |
