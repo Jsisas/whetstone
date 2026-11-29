@@ -39,7 +39,7 @@ async function ephemeral(ctx: ExtensionContext, promptText: string): Promise<str
 }
 
 /** Ask the model for JSON, retrying once with a stricter instruction. Null on any failure. */
-async function askJson<T>(ctx: ExtensionContext, prompt: string, pick: (v: unknown) => T | null): Promise<{ value: T | null; error?: string }> {
+export async function askJson<T>(ctx: ExtensionContext, prompt: string, pick: (v: unknown) => T | null): Promise<{ value: T | null; error?: string }> {
 	let error: string | undefined;
 	for (const suffix of ["", "\n\nReturn only JSON."]) {
 		try {

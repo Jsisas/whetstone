@@ -2,6 +2,7 @@ import { isAbsolute, resolve } from "node:path";
 import type { ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { configForRoot, matchesAny } from "./config.ts";
 import { logEvent } from "./log.ts";
+import { APPROVE, runPlanCheck } from "./plan-check.ts";
 import { isProtected, SUBMIT_PLAN, toRepoRel } from "./policy.ts";
 import { applyTools, endTask, getTask, persist, startStep } from "./state.ts";
 import { enterStep } from "./steps.ts";
@@ -12,7 +13,6 @@ interface PlanParams {
 	steps: PlanStep[];
 }
 
-const APPROVE = "— Approve and start";
 const REJECT = "— Reject and re-plan";
 const CANCEL = "— Cancel task";
 
@@ -132,6 +132,7 @@ export function registerPlanTool(deps: Deps): void {
 					continue;
 				}
 				if (choice === APPROVE) {
+					if ((await runPlanCheck(deps, ctx, task)) === "back") continue;
 					await logEvent(deps, ctx, "plan_approved", { steps: steps.length, me: steps.filter(s => s.owner === "ME").length });
 					startStep(0, config, deps.now());
 					const brief = await enterStep(deps, ctx);

@@ -66,7 +66,7 @@ test("the planning brief asks for why, done and firstQuestion", async () => {
 });
 
 test("an AI step touching core paths is flipped to ME", async () => {
-	const s = await planning(["— Approve and start"], repo => writeFile(repo, ".omp/whetstone.yml", 'corePaths: ["src/core/**"]\n'));
+	const s = await planning(["— Approve and start", "— Approve and start"], repo => writeFile(repo, ".omp/whetstone.yml", 'corePaths: ["src/core/**"]\n'));
 	const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step({ files: ["src/core/engine.ts"] })] });
 	expect(r.isError).toBe(false);
 	expect(r.text).toContain("Step 1 is now ME: it touches core paths.");
@@ -74,7 +74,7 @@ test("an AI step touching core paths is flipped to ME", async () => {
 });
 
 test("approving starts step 1 and returns its brief", async () => {
-	const s = await planning(["— Approve and start"]);
+	const s = await planning(["— Approve and start", "— Approve and start"]);
 	const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step()] });
 	expect(r.text).toStartWith("Plan approved.");
 	expect(r.text).toContain("WHETSTONE — STEP 1/1 IS YOURS: Add the flag");
@@ -84,7 +84,7 @@ test("approving starts step 1 and returns its brief", async () => {
 });
 
 test("flipping an owner in the picker changes the step", async () => {
-	const s = await planning(["1. AI  Add the flag  (src/a.ts)", "— Approve and start"]);
+	const s = await planning(["1. AI  Add the flag  (src/a.ts)", "— Approve and start", "— Approve and start"]);
 	const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step()] });
 	expect(r.text).toContain("Operator set step 1 to ME.");
 	expect(r.text).toContain("IS THE OPERATOR'S");

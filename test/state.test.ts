@@ -20,8 +20,8 @@ test("full task: plan, AI step, staging gate, quiz, ME step, self-graded quiz, e
 	const repo = makeRepo({ "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
 	const s = makeStub({
 		cwd: repo,
-		ui: ["— Approve and start", "because", "nothing", "empty input"],
-		ephemeral: [QUESTIONS, ALL_CORRECT],
+		ui: ["— Approve and start", "because", "because", "nothing", "empty input"],
+		ephemeral: [JSON.stringify({ question: "Why this order?" }), JSON.stringify({ correct: true, explanation: "Right." }), QUESTIONS, ALL_CORRECT],
 	});
 
 	await s.command("task add a verbose flag");
@@ -95,7 +95,7 @@ test("full task: plan, AI step, staging gate, quiz, ME step, self-graded quiz, e
 
 test("session_start resumes an active task in the main session", async () => {
 	const repo = makeRepo();
-	const s = makeStub({ cwd: repo, ui: ["— Approve and start"] });
+	const s = makeStub({ cwd: repo, ui: ["— Approve and start", "— Approve and start"] });
 	await s.command("task tweak a");
 	await s.tool("whet_submit_plan", { summary: "s", steps: [{ title: "T", owner: "ME", files: ["src/a.ts"], estimatedLines: 1, verify: "true", why: "w", done: "d", firstQuestion: "q?" }] });
 	__resetForTests();
@@ -106,7 +106,7 @@ test("session_start resumes an active task in the main session", async () => {
 
 test("a failing test command during a step enters debug mode until /whet found", async () => {
 	const repo = makeRepo();
-	const s = makeStub({ cwd: repo, ui: ["— Approve and start"] });
+	const s = makeStub({ cwd: repo, ui: ["— Approve and start", "— Approve and start"] });
 	await s.command("task fix a");
 	await s.tool("whet_submit_plan", { summary: "s", steps: [{ title: "T", owner: "AI", files: ["src/a.ts"], estimatedLines: 1, verify: "bun test", why: "w", done: "d", firstQuestion: "q?" }] });
 	const r = await s.fire("tool_result", { toolName: "bash", input: { command: "bun test" }, content: [], isError: true, details: { exitCode: 1 } });
