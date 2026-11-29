@@ -88,23 +88,29 @@ export function extractWritePaths(toolName: string, input: Record<string, unknow
 	return paths;
 }
 
-/** Repo-relative POSIX path, or null for URLs and paths outside the repository. */
+/**
+ * Repo-relative POSIX path, or null for URLs and paths outside the repository.
+ * git reports the root with symlinks resolved (`/private/var/…` on macOS) while the cwd and tool paths
+ * may not be, so when the plain paths disagree the resolved ones decide.
+ */
 export function toRepoRel(root: string, cwd: string, p: string): string | null {
 	if (URL_RE.test(p)) return null;
-	const rel = relative(root, resolve(cwd, p));
-	if (!rel || rel.startsWith("..") || isAbsolute(rel)) return null;
-	return rel.split("\\").join("/");
+	const abs = resolve(cwd, p);
+	for (const rel of [relative(root, abs), relative(realish(root), realish(abs))]) {
+		if (rel && !rel.startsWith("..") && !isAbsolute(rel)) return rel.split("\\").join("/");
+	}
+	return null;
 }
 
-/** Resolve symlinks of the path or, for a file not yet written, of its directory. */
+/** Resolve symlinks of the path or, for a path not yet written, of its nearest existing ancestor. */
 function realish(abs: string): string {
-	try {
-		return realpathSync(abs);
-	} catch {
+	const missing: string[] = [];
+	for (let dir = abs; ; dir = dirname(dir)) {
 		try {
-			return join(realpathSync(dirname(abs)), basename(abs));
+			return join(realpathSync(dir), ...missing.reverse());
 		} catch {
-			return abs;
+			if (dirname(dir) === dir) return abs;
+			missing.push(basename(dir));
 		}
 	}
 }
