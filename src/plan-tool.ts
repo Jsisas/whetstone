@@ -25,6 +25,7 @@ export function planningBrief(description: string, config: WhetConfig): string {
 		"- every step lists the repo-relative files it may touch; no step may touch a file it did not list",
 		`- no step may exceed ${config.budget.lines} changed lines or ${config.budget.files} files`,
 		"- every step names the exact command that proves it works",
+		"- every step gives why (why it exists, in terms of the task's goal), done (what is observably true when it is finished, in plain words) and firstQuestion (the question that opens the step if the operator owns it)",
 	];
 	if (config.corePaths.length > 0) lines.push(`- steps touching ${config.corePaths.join(", ")} must be owned by ME`);
 	lines.push(`Task: ${description}`);
@@ -48,6 +49,9 @@ export function validatePlan(steps: PlanStep[], root: string, config: WhetConfig
 		}
 		if (step.estimatedLines > config.budget.lines) return `step ${n} estimates ${step.estimatedLines} lines, budget is ${config.budget.lines}.`;
 		if (step.files.length > config.budget.files) return `step ${n} touches ${step.files.length} files, budget is ${config.budget.files}.`;
+		for (const field of ["why", "done", "firstQuestion"] as const) {
+			if (step[field].trim() === "") return `step ${n} needs a non-empty ${field}.`;
+		}
 	}
 	return null;
 }
@@ -72,6 +76,11 @@ export function registerPlanTool(deps: Deps): void {
 						files: z.array(z.string()).describe("Repo-relative paths this step may touch"),
 						estimatedLines: z.number().int().min(0),
 						verify: z.string().describe("Exact command that proves this step works"),
+						why: z.string().describe("One or two sentences: why this step exists, in terms of the task's goal"),
+						done: z.string().describe("What is observably true when the step is finished, in plain words (not the verify command)"),
+						firstQuestion: z
+							.string()
+							.describe("The question that opens the step if the operator owns it: makes them look at the code and think, answerable in a sentence"),
 					}),
 				)
 				.min(1),

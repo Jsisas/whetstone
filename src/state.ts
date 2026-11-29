@@ -68,6 +68,7 @@ export function startStep(index: number, config: WhetConfig, now: number): StepS
 		debugStartedAt: null,
 		hintsAtDebugStart: 0,
 		baseTree: null,
+		awaitingOperator: step.owner === "ME" && step.firstQuestion.trim() !== "",
 	};
 	task.phase = "step";
 	task.returnPhase = null;
@@ -99,6 +100,15 @@ export function restore(entries: readonly unknown[]): boolean {
 		if (e?.type !== "custom" || e.customType !== STATE_ENTRY || !e.data) continue;
 		enabled = e.data.enabled !== false;
 		task = e.data.task ? structuredClone(e.data.task) : null;
+		if (task) {
+			// sessions saved before why-first steps lack these fields
+			for (const step of task.steps) {
+				for (const field of ["why", "done", "firstQuestion"] as const) {
+					if (typeof step[field] !== "string") step[field] = "";
+				}
+			}
+			if (task.current && typeof task.current.awaitingOperator !== "boolean") task.current.awaitingOperator = false;
+		}
 		if (task?.phase === "quiz") task.phase = "review";
 		resetIndex();
 		return true;

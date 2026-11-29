@@ -9,6 +9,12 @@ export interface PlanStep {
 	files: string[];
 	estimatedLines: number;
 	verify: string;
+	/** Why this step exists, in terms of the task's goal */
+	why: string;
+	/** What is observably true when the step is finished, in plain words */
+	done: string;
+	/** The question that opens the step when the operator owns it */
+	firstQuestion: string;
 }
 
 export interface StepState {
@@ -25,6 +31,8 @@ export interface StepState {
 	hintsAtDebugStart: number;
 	/** `git write-tree` of the index when the step began; diffs and budgets are measured against it. */
 	baseTree: string | null;
+	/** ME step: the operator has not submitted anything yet, so the agent's reply is replaced by firstQuestion. */
+	awaitingOperator: boolean;
 }
 
 export interface QuizResult {
@@ -86,6 +94,7 @@ export type LogEvent =
 	| "quiz_skip"
 	| "task_end"
 	| "whet_off"
+	| "plan_check"
 	| "whet_on";
 
 export interface LogRecord {

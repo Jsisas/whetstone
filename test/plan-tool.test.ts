@@ -8,6 +8,9 @@ const step = (over: Record<string, unknown> = {}) => ({
 	files: ["src/a.ts"],
 	estimatedLines: 20,
 	verify: "bun test",
+	why: "w",
+	done: "d",
+	firstQuestion: "q?",
 	...over,
 });
 
@@ -42,6 +45,24 @@ test("an absolute path is rejected as outside the repository", async () => {
 	const s = await planning();
 	const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step({ files: ["/etc/passwd"] })] });
 	expect(r.text).toStartWith('WHETSTONE_PLAN_REJECTED: step 1: "/etc/passwd" is outside the repository.');
+});
+
+for (const field of ["why", "done", "firstQuestion"]) {
+	test(`a step with a blank ${field} is rejected`, async () => {
+		const s = await planning();
+		const r = await s.tool("whet_submit_plan", { summary: "s", steps: [step({ [field]: "  " })] });
+		expect(r.isError).toBe(true);
+		expect(r.text).toBe(`WHETSTONE_PLAN_REJECTED: step 1 needs a non-empty ${field}. Fix it and call whet_submit_plan again.`);
+		expect(getTask()!.phase).toBe("planning");
+	});
+}
+
+test("the planning brief asks for why, done and firstQuestion", async () => {
+	const s = await planning();
+	const brief: string = s.messages.at(-1).content;
+	expect(brief).toContain("why");
+	expect(brief).toContain("done");
+	expect(brief).toContain("firstQuestion");
 });
 
 test("an AI step touching core paths is flipped to ME", async () => {

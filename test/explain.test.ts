@@ -5,7 +5,7 @@ import { makeRepo, makeStub, writeFile } from "./stub.ts";
 
 function meStep(repo: string) {
 	startTask({ id: "t1", description: "d", repoRoot: repo, repoKey: "local:r", savedTools: [] });
-	getTask()!.steps = [{ title: "t", owner: "ME", files: ["src/a.ts"], estimatedLines: 1, verify: "true" }];
+	getTask()!.steps = [{ title: "t", owner: "ME", files: ["src/a.ts"], estimatedLines: 1, verify: "true", why: "w", done: "d", firstQuestion: "q?" }];
 	startStep(0, DEFAULTS, Date.now());
 }
 
